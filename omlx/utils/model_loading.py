@@ -83,12 +83,20 @@ def _patch_mlx_vlm_model_file_trust() -> None:
     get_model_and_args = mlx_vlm_utils.get_model_and_args
     load_model = mlx_vlm_utils.load_model
 
-    def checked_get_model_and_args(config, model_path=None):
+    def checked_get_model_and_args(config, model_path=None, trust_remote_code=None):
+        trusted = _vlm_trust_remote_code.get()
+        # Newer mlx-vlm passes its own flag. It cannot grant trust outside load_model.
+        if trust_remote_code is not None:
+            trusted = trusted and trust_remote_code
         if model_path is not None:
             ensure_model_code_trusted(
                 config,
                 model_path=model_path,
-                trust_remote_code=_vlm_trust_remote_code.get(),
+                trust_remote_code=trusted,
+            )
+        if trust_remote_code is not None:
+            return get_model_and_args(
+                config, model_path=model_path, trust_remote_code=trusted
             )
         return get_model_and_args(config, model_path=model_path)
 

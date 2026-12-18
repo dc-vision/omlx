@@ -94,6 +94,24 @@ class TestRemoteCodePreflight:
             mlx_vlm_utils.load_model(tmp_path, trust_remote_code=trusted)
         assert (tmp_path / "ran").exists() is trusted
 
+    def test_vlm_resolver_cannot_grant_itself_trust(self, tmp_path):
+        with pytest.raises(ValueError, match="Trust Remote Code"):
+            mlx_vlm_utils.get_model_and_args(
+                {"model_file": "arch.py"}, model_path=tmp_path, trust_remote_code=True
+            )
+
+    def test_vlm_legacy_resolver_without_trust_keyword(self, monkeypatch, tmp_path):
+        def resolve(config, model_path=None):
+            return config["model_type"], model_path
+
+        def load(path, *, trust_remote_code):
+            return utils.get_model_and_args({"model_type": "qwen3_5"}, model_path=path)
+
+        utils = types.SimpleNamespace(get_model_and_args=resolve, load_model=load)
+        monkeypatch.setattr(model_loading, "mlx_vlm_utils", utils)
+        model_loading._patch_mlx_vlm_model_file_trust()
+        assert utils.load_model(tmp_path) == ("qwen3_5", tmp_path)
+
     def test_vlm_chat_template_cannot_run_code(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
             Phi3VProcessor, "apply_chat_template", Phi3VProcessor.apply_chat_template
