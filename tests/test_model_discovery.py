@@ -686,6 +686,12 @@ class TestDetectModelType:
             assert detect_model_type(path) == "decision"
             assert decision_kind(path) == "d1"
 
+    def test_detect_piccolo_by_architecture(self, tmp_path):
+        config = {"model_type": "qwen3_5", "architectures": ["PiccoloDecisionModel"]}
+        (tmp_path / "config.json").write_text(json.dumps(config))
+        assert decision_kind(tmp_path) == "piccolo"
+        assert detect_model_type(tmp_path) == "decision"
+
     def test_detect_openjev_by_helper_or_directory_name(self, tmp_path):
         config = {
             "model_type": "qwen3_5",

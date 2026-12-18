@@ -15,10 +15,11 @@ from omlx.api.systemone_models import SystemOneRequest
 mx = pytest.importorskip("mlx.core")
 
 import mlx.nn as nn  # noqa: E402
+from mlx_lm.models.qwen3_5 import DecoderLayer, TextModelArgs  # noqa: E402
 from mlx.utils import tree_flatten  # noqa: E402
 
 from omlx.exceptions import InvalidRequestError  # noqa: E402
-from omlx.models import clef, d1, d3, decision, openjev  # noqa: E402
+from omlx.models import clef, d1, d3, decision, openjev, piccolo  # noqa: E402
 from omlx.models.decision import (  # noqa: E402
     DecisionBackbone,
     DecisionContextLengthError,
@@ -1130,3 +1131,31 @@ def test_base_layout_weights_sanitize_once():
     twice = model.sanitize(dict(once))
     assert set(twice) == set(once)
     assert twice["language_model.model.norm.weight"].tolist() == [1.0] * 64
+
+
+def test_piccolo_tiled_attention_matches_full_attention():
+    args = TextModelArgs(
+        hidden_size=128, num_attention_heads=4, num_key_value_heads=2,
+        head_dim=32, intermediate_size=192, full_attention_interval=4,
+    )
+    layer = DecoderLayer(args, 3)
+    layer.eval()
+    x = mx.random.normal((1, 63, 128))
+    expected = layer(x, mask=None, cache=None)
+    actual = piccolo.tiled_layer(layer, x, 11)
+    assert mx.allclose(expected, actual, atol=1e-4).item()
+
+
+def test_piccolo_complete_prompt_length(tmp_path):
+    model = piccolo.PiccoloModel(str(tmp_path))
+    model._ids = _chars
+    model.codes = ["A", "B"]
+    model.labels = [65, 66]
+    request = {"state": "ok", "questions": {"risk": {"type": "noul"}}}
+    model.limit = 32000
+    prompt = model.encode(request).items[0][-1]
+    assert prompt.count(ord("(")) == 5
+    assert prompt[-9:] == _chars("Answer: (")
+    model.limit = len(prompt) - 1
+    with pytest.raises(DecisionContextLengthError):
+        model.encode(request, truncate=True)

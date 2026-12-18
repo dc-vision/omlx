@@ -38,7 +38,7 @@ ModelType = Literal[
 EngineType = Literal[
     "batched", "vlm", "embedding", "reranker", "audio_stt", "audio_tts", "audio_sts", "decision"
 ]
-DecisionKind = Literal["clef", "openjev", "d3", "d1"]
+DecisionKind = Literal["clef", "openjev", "d3", "d1", "piccolo"]
 
 # Known VLM (Vision-Language Model) types from mlx-vlm
 VLM_MODEL_TYPES = {
@@ -553,6 +553,8 @@ def decision_kind(model_path: Path, config: dict | None = None) -> DecisionKind 
         return "d1"
     if model_type != "qwen3_5":
         return None
+    if "PiccoloDecisionModel" in (config.get("architectures") or []):
+        return "piccolo"
     if (model_path / _OPENJEV_HELPER).is_file() or "openjev" in _model_name_hint(
         model_path
     ):

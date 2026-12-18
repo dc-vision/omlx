@@ -2,7 +2,7 @@
 """
 Decision engine for oMLX.
 
-Serves decision models (Clef, OpenJev, Decision 3.0, d1) through
+Serves decision models (Clef, OpenJev, Piccolo, Decision 3.0, d1) through
 ``/v1/systemone``. A request runs prompt forwards and no decoding. The engine
 steps the model's generator one chunk per executor call, so active chat
 decodes get the GPU between chunks.
@@ -24,6 +24,7 @@ from ..models.clef import ClefModel
 from ..models.d1 import D1Model
 from ..models.d3 import D3Model
 from ..models.openjev import OpenJevModel
+from ..models.piccolo import PiccoloModel
 from ..scheduler import _CONTENDED_CHUNK_FLOOR, SchedulerConfig
 from .base import BaseNonStreamingEngine
 from .forward_fairness import ForwardFairnessGate
@@ -33,10 +34,11 @@ logger = logging.getLogger(__name__)
 _MODEL_CLASSES = {
     "clef": ClefModel,
     "openjev": OpenJevModel,
+    "piccolo": PiccoloModel,
     "d3": D3Model,
     "d1": D1Model,
 }
-DecisionModel = ClefModel | OpenJevModel | D3Model | D1Model
+DecisionModel = ClefModel | OpenJevModel | D3Model | D1Model | PiccoloModel
 
 
 class DecisionEngine(BaseNonStreamingEngine):
@@ -82,7 +84,7 @@ class DecisionEngine(BaseNonStreamingEngine):
         if kind is None:
             raise ValueError(
                 f"{self._model_name} is not a supported decision model "
-                "(Clef, OpenJev, Decision 3.0 or d1)"
+                "(Clef, OpenJev, Piccolo, Decision 3.0 or d1)"
             )
         logger.info(f"Starting decision engine ({kind}): {self._model_name}")
         model = _MODEL_CLASSES[kind](
